@@ -1,0 +1,18 @@
+# Linux systemd unit. Copy the published files to /opt/orrh-master, then:
+#   sudo cp orrh-master.service /etc/systemd/system/
+#   sudo systemctl enable --now orrh-master
+[Unit]
+Description=ORRH Master Server
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/orrh-master
+ExecStart=/usr/bin/dotnet /opt/orrh-master/OnlyRetroRobloxHere.MasterServer.dll
+Restart=always
+RestartSec=5
+User=www-data
+Environment=ASPNETCORE_URLS=http://0.0.0.0:5000
+# Environment=Master__HostPassword=changeme
+
+[Install]
+WantedBy=multi-user.target

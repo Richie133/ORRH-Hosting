@@ -1,0 +1,59 @@
+name: Build & Release
+
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+
+      - name: Build launcher + web server + auth interface
+        shell: pwsh
+        run: dotnet build OnlyRetroRobloxHere.sln -c Release -p:SolutionDir="$env:GITHUB_WORKSPACE\\"
+
+      - name: Publish master server
+        shell: pwsh
+        run: dotnet publish OnlyRetroRobloxHere.MasterServer/OnlyRetroRobloxHere.MasterServer.csproj -c Release -o out/ORRH-MasterServer -p:UseAppHost=false
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $launcher = "OnlyRetroRobloxHere/bin/Release/netcoreapp6.0-windows"
+          if (-not (Test-Path "$launcher/OnlyRetroRobloxHere.exe")) { throw "Launcher build output not found in $launcher" }
+          New-Item -ItemType Directory -Force out/update | Out-Null
+          Copy-Item "$launcher/*" out/update -Recurse
+          Copy-Item CENTRAL_SERVERS.md, start-dedicated.example.bat out/update
+          Compress-Archive -Path out/update/* -DestinationPath out/ORRH-Hosting-update.zip
+          Copy-Item OnlyRetroRobloxHere.MasterServer/orrh-master.service out/ORRH-MasterServer
+          Compress-Archive -Path out/ORRH-MasterServer/* -DestinationPath out/ORRH-MasterServer.zip
+          Copy-Item start-dedicated.example.bat out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORRH-Hosting
+          path: |
+            out/ORRH-Hosting-update.zip
+            out/ORRH-MasterServer.zip
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/ORRH-Hosting-update.zip
+            out/ORRH-MasterServer.zip
+            out/start-dedicated.example.bat
