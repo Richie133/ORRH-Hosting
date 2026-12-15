@@ -23,7 +23,7 @@ jobs:
 
       - name: Build launcher + web server + auth interface
         shell: pwsh
-        run: dotnet build OnlyRetroRobloxHere.sln -c Release -p:SolutionDir="$env:GITHUB_WORKSPACE\\"
+        run: dotnet build OnlyRetroRobloxHere.sln -c Release
 
       - name: Publish master server
         shell: pwsh
