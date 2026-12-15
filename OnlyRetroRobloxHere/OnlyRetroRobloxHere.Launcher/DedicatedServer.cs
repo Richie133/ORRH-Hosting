@@ -421,6 +421,7 @@ internal static class DedicatedServer
 			Client = options.Client,
 			Map = (fileName.EndsWith(".gz") ? Path.GetFileNameWithoutExtension(fileName) : fileName),
 			Port = (options.PublicPort ?? options.Port),
+			HostPort = options.Port,
 			PublicAddress = (string.IsNullOrWhiteSpace(text2) ? null : text2),
 			MaxPlayers = options.MaxPlayers,
 			Auth = options.Auth

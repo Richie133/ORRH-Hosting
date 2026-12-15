@@ -16,6 +16,9 @@ internal class PlayerTrackingService
 
 	public static PlayerTrackingService Default { get; set; } = new PlayerTrackingService();
 
+	/// <summary>UDP port this server was asked to host on (set by Host.ashx), 0 if this isn't a server.</summary>
+	public static int HostPort { get; set; }
+
 	public void RegisterPlayer(int userId, string name)
 	{
 		lock (_Players)
@@ -39,11 +42,11 @@ internal class PlayerTrackingService
 
 	/// <summary>
 	/// Publishes the live player list so the launcher can report it to a master server.
-	/// Written to %LocalAppData%\OnlyRetroRobloxHere\ServerStatus\[client pid].json
+	/// Written to %LocalAppData%\OnlyRetroRobloxHere\ServerStatus\[client pid].json and port-[host port].json
 	/// </summary>
 	private void WriteServerStatus()
 	{
-		if (Program.WatchedProcessId == 0)
+		if (Program.WatchedProcessId == 0 && HostPort == 0)
 		{
 			return;
 		}
@@ -56,19 +59,33 @@ internal class PlayerTrackingService
 			}
 			string directory = Path.Combine(PathHelper.UserAppData, "ServerStatus");
 			Directory.CreateDirectory(directory);
-			string path = Path.Combine(directory, Program.WatchedProcessId + ".json");
-			string tempPath = path + ".tmp";
-			File.WriteAllText(tempPath, JsonSerializer.Serialize(new
+			string json = JsonSerializer.Serialize(new
 			{
 				players = players,
+				pid = Program.WatchedProcessId,
+				port = HostPort,
 				updated = DateTimeOffset.UtcNow
-			}));
-			File.Move(tempPath, path, overwrite: true);
+			});
+			if (Program.WatchedProcessId != 0)
+			{
+				WriteAtomic(Path.Combine(directory, Program.WatchedProcessId + ".json"), json);
+			}
+			if (HostPort != 0)
+			{
+				WriteAtomic(Path.Combine(directory, "port-" + HostPort + ".json"), json);
+			}
 		}
 		catch (Exception value)
 		{
 			Logger.Instance.Warn($"Failed to write server status: {value.Message}");
 		}
+	}
+
+	private static void WriteAtomic(string path, string contents)
+	{
+		string text = path + ".tmp";
+		File.WriteAllText(text, contents);
+		File.Move(text, path, overwrite: true);
 	}
 
 	public string? GetPlayerNameFromId(int userId)

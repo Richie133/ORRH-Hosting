@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using OnlyRetroRobloxHere.Common;
 using OnlyRetroRobloxHere.Common.Enums;
 using OnlyRetroRobloxHere.WebServer.Models;
+using OnlyRetroRobloxHere.WebServer.Services;
 
 namespace OnlyRetroRobloxHere.WebServer.Controllers.Game;
 
@@ -65,6 +66,7 @@ public class ScriptsController : ControllerBase
 	[HttpGet("Host.ashx")]
 	public IActionResult Host(ushort serverPort = 53640)
 	{
+		PlayerTrackingService.HostPort = serverPort;
 		string scriptFromPath = GetScriptFromPath(ClientPaths.HostScript);
 		scriptFromPath = scriptFromPath.Replace("{port}", serverPort.ToString());
 		return Ok(ScriptSigner.Sign(scriptFromPath, 0uL));

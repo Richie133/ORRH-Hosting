@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,13 +24,20 @@ internal class ServerAnnounceInfo
 
 	public string Map { get; set; } = "";
 
+	/// <summary>Port players connect to (may differ from HostPort when tunneling).</summary>
 	public int Port { get; set; }
+
+	/// <summary>Port the server was actually launched on; used to find its player list.</summary>
+	public int HostPort { get; set; }
 
 	public string? PublicAddress { get; set; }
 
 	public int? MaxPlayers { get; set; }
 
 	public bool Auth { get; set; }
+
+	/// <summary>Don't look up the public IPv4 (testing / LAN master servers).</summary>
+	public bool SkipPublicIpLookup { get; set; }
 }
 
 /// <summary>
@@ -80,7 +90,11 @@ internal sealed class ServerAnnouncer : IDisposable
 			previous = _current;
 			_current = serverAnnouncer;
 		}
-		previous?.Dispose();
+		if (previous != null)
+		{
+			// Unlisting the old server can take a few seconds; don't block the UI for it.
+			Task.Run(previous.Dispose);
+		}
 		serverAnnouncer.Start();
 		return serverAnnouncer;
 	}
@@ -117,12 +131,37 @@ internal sealed class ServerAnnouncer : IDisposable
 		}
 	}
 
+	private IEnumerable<string> StatusFiles()
+	{
+		yield return Path.Combine(StatusDirectory, _processId + ".json");
+		if (_info.HostPort > 0)
+		{
+			yield return Path.Combine(StatusDirectory, "port-" + _info.HostPort + ".json");
+			// With auth on, the real server listens one port above the public proxy port.
+			yield return Path.Combine(StatusDirectory, "port-" + (_info.HostPort + 1) + ".json");
+		}
+	}
+
+	private void DeleteStatusFiles()
+	{
+		foreach (string item in StatusFiles())
+		{
+			try
+			{
+				File.Delete(item);
+			}
+			catch
+			{
+			}
+		}
+	}
+
 	private List<string>? ReadPlayerNames()
 	{
 		try
 		{
-			string path = Path.Combine(StatusDirectory, _processId + ".json");
-			if (!File.Exists(path))
+			string? path = StatusFiles().FirstOrDefault(File.Exists);
+			if (path == null)
 			{
 				return null;
 			}
@@ -169,11 +208,45 @@ internal sealed class ServerAnnouncer : IDisposable
 		};
 	}
 
+	private static string? _cachedPublicIPv4;
+
+	/// <summary>
+	/// The ORRH Play page only understands IPv4/hostnames, so if the host didn't set a Display IP,
+	/// advertise our public IPv4 instead of whatever (possibly IPv6) address the master sees.
+	/// </summary>
+	private static async Task<string?> GetPublicIPv4Async(CancellationToken token)
+	{
+		if (_cachedPublicIPv4 != null)
+		{
+			return _cachedPublicIPv4;
+		}
+		try
+		{
+			using CancellationTokenSource cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(token);
+			cancellationTokenSource.CancelAfter(TimeSpan.FromSeconds(5.0));
+			string text = (await Http.Client.GetStringAsync("https://ipv4.icanhazip.com/", cancellationTokenSource.Token)).Trim();
+			if (IPAddress.TryParse(text, out IPAddress? address) && address.AddressFamily == AddressFamily.InterNetwork)
+			{
+				_cachedPublicIPv4 = text;
+			}
+		}
+		catch (Exception ex)
+		{
+			Logger.Instance.Warn("[MasterServer] Could not look up public IPv4, the master server will use the address it sees: " + ex.Message);
+		}
+		return _cachedPublicIPv4;
+	}
+
 	private async Task RunAsync(CancellationToken token)
 	{
 		TimeSpan delay = TimeSpan.FromSeconds(15.0);
 		int failures = 0;
+		DeleteStatusFiles();
 		SetStatus("Contacting master server...");
+		if (string.IsNullOrWhiteSpace(_info.PublicAddress) && !_info.SkipPublicIpLookup)
+		{
+			_info.PublicAddress = await GetPublicIPv4Async(token);
+		}
 		try
 		{
 			while (!token.IsCancellationRequested && IsProcessAlive())
@@ -227,13 +300,7 @@ internal sealed class ServerAnnouncer : IDisposable
 	private async Task UnregisterAsync()
 	{
 		string? token = Interlocked.Exchange(ref _token, null);
-		try
-		{
-			File.Delete(Path.Combine(StatusDirectory, _processId + ".json"));
-		}
-		catch
-		{
-		}
+		DeleteStatusFiles();
 		if (token == null)
 		{
 			return;

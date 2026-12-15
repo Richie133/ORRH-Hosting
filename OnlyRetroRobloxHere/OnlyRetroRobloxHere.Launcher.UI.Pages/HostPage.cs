@@ -205,6 +205,7 @@ public partial class HostPage : BasePage, IComponentConnector
 			Client = (SharedViewModels.Play.SelectedClient ?? ClientConfigManager.SelectedClientName ?? "Unknown"),
 			Map = map,
 			Port = ((_viewModel.DisplayPort == -1) ? _viewModel.SelectedPort : _viewModel.DisplayPort),
+			HostPort = _viewModel.SelectedPort,
 			PublicAddress = (string.IsNullOrWhiteSpace(_viewModel.DisplayIP) ? null : _viewModel.DisplayIP),
 			Auth = _viewModel.AuthEnabled
 		};

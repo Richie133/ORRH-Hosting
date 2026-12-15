@@ -126,12 +126,9 @@ public partial class ServerRegistry
 			ServerEntry? entry = null;
 			if (!string.IsNullOrEmpty(request.Token))
 			{
+				// Tokens are secret (never listed), so they aren't tied to an IP. Hosts whose address flips
+				// between IPv4/IPv6 or changes mid-session keep one listing instead of creating duplicates.
 				_byToken.TryGetValue(request.Token, out entry);
-				if (entry != null && !entry.SourceIp.Equals(sourceIp))
-				{
-					// A token only works from the IP that registered it, so a leaked token can't hijack a listing.
-					throw new HeartbeatException(403, "Token belongs to a different host.");
-				}
 			}
 			if (entry == null)
 			{
@@ -191,7 +188,7 @@ public partial class ServerRegistry
 		}
 		lock (_writeLock)
 		{
-			if (_byToken.TryGetValue(token, out ServerEntry? entry) && entry.SourceIp.Equals(sourceIp))
+			if (_byToken.TryGetValue(token, out ServerEntry? entry))
 			{
 				_byToken.TryRemove(token, out _);
 				_logger.LogInformation("Unregistered server {Id}", entry.Id);

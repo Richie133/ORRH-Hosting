@@ -87,7 +87,7 @@ Exit codes: 0 = stopped normally, 2 = bad arguments, 3 = port busy, 4 = the serv
 
 ## 3. Host from the launcher (home PC)
 
-On the **Host** page, fill in **Master Server Address**, plus the password and server name if you want them. Make sure "List my server on the master server" is ticked, then press Host. The Status line shows `Listed as IP:port`. If you use Playit, put the tunnel address in **Display IP / Display Port**. The server is removed from the list when it closes or when you close the launcher.
+On the **Host** page, fill in **Master Server Address**, plus the password and server name if you want them. Make sure "List my server on the master server" is ticked, then press Host. The Status line shows `Listed as IP:port`. If Display IP is empty, ORRH advertises your public IPv4, because old clients can't connect over IPv6. If you use Playit, put the tunnel address in **Display IP / Display Port**. The server is removed from the list when it closes or when you close the launcher.
 
 ## 4. Joining
 

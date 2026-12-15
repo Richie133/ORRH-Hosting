@@ -93,6 +93,11 @@ public partial class ServerBrowserWindow : Window
 			Utils.ShowMessageBox("This server uses the " + selectedServer.Client + " client, which you don't have installed.", MessageBoxButton.OK, MessageBoxImage.Exclamation);
 			return;
 		}
+		if (selectedServer.Address.Contains(':'))
+		{
+			Utils.ShowMessageBox("This server is listed with an IPv6 address (" + selectedServer.Address + "), which old Roblox clients can't connect to. Ask the host to set a Display IP.", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+			return;
+		}
 		// Switching the selected client on the Play page also selects its config.
 		SharedViewModels.Play.SelectedClient = selectedServer.Client;
 		ClientConfigManager.Select(selectedServer.Client);
